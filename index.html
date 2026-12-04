@@ -263,7 +263,7 @@ svg.campus>text,svg.campus .labels text{paint-order:stroke;stroke:var(--halo,var
 </g></svg>
 <div id="tip"></div>
 <div id="zhint" aria-hidden="true">Hold <b class="zk">Ctrl</b> and scroll to zoom</div>
-<div id="legend" class="overlay"><h2>Legend &amp; view <button id="lgtoggle" title="Collapse">–</button></h2><div class="body">
+<div id="legend" class="overlay collapsed"><h2>Legend &amp; view <button id="lgtoggle" title="Expand" aria-expanded="false">+</button></h2><div class="body">
 <div class="row"><svg class="sw"><path d="M2 8 H28" stroke="var(--accent2)" stroke-width="2.2"/></svg>Gateway, proven by DHCP</div>
 <div class="row"><svg class="sw"><path d="M2 8 H28" stroke="var(--link)" stroke-width="1.8" stroke-dasharray="5 4"/></svg>Inferred link</div>
 <div class="row"><svg class="sw"><rect x="1" y="3" width="28" height="10" rx="5" fill="var(--band,#7cc4f0)" opacity=".55"/></svg>Shared broadcast domain</div>
@@ -304,7 +304,7 @@ let vb={x:0,y:0,w:W,h:H};const setVB=()=>svg.setAttribute('viewBox',`${vb.x} ${v
 function fitBox(x,y,w,h,p=12){const r=canvas.clientWidth/Math.max(canvas.clientHeight,1);w+=2*p;h+=2*p;x-=p;y-=p;if(w/h>r){const nh=w/r;y-=(nh-h)/2;h=nh}else{const nw=h*r;x-=(nw-w)/2;w=nw}return{x,y,w,h}}
 let anim=null;function glide(to,ms=650){if(reduce){vb=to;setVB();return}const f={...vb},t0=performance.now();cancelAnimationFrame(anim);
  const e=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;const st=n=>{const t=Math.min(1,(n-t0)/ms),k=e(t);for(const q of['x','y','w','h'])vb[q]=f[q]+(to[q]-f[q])*k;setVB();if(t<1)anim=requestAnimationFrame(st)};anim=requestAnimationFrame(st)}
-function fitAll(){const lg=document.getElementById('legend');let L=lg.classList.contains('collapsed')?0:lg.offsetWidth+24;if(canvas.clientWidth-L<420)L=0;const cw=Math.max(canvas.clientWidth-L,1),ch=Math.max(canvas.clientHeight,1),p=12;
+function fitAll(){const lg=document.getElementById('legend');let L=lg.classList.contains('collapsed')?0:lg.offsetWidth+24;if(canvas.clientWidth-L<420)L=0;const cw=Math.max(canvas.clientWidth-L,1),ch=Math.max(canvas.clientHeight,1),p=24;
  let x=-p,y=-p,w=W+2*p,h=H+2*p;const r=cw/ch;if(w/h>r){const nh=w/r;y-=(nh-h)/2;h=nh}else{const nw=h*r;x-=(nw-w)/2;w=nw}const k=w/cw;return{x:x-L*k,y,w:w+L*k,h}}
 const toSvg=(cx,cy)=>{const r=canvas.getBoundingClientRect();return{x:vb.x+(cx-r.left)/r.width*vb.w,y:vb.y+(cy-r.top)/r.height*vb.h}};
 const onOverlay=e=>e.target.closest&&e.target.closest('.overlay,#helpbtn,#veil');
@@ -341,7 +341,8 @@ document.getElementById('helpok').onclick=()=>{help.classList.add('away');veil.c
  setTimeout(()=>{build();const done=reduce?0:FADE;setTimeout(()=>packets(true),done);setTimeout(()=>{if(!playing)document.getElementById('play').click()},done+3000)},reduce?0:600)};
 hb.onclick=()=>{veil.classList.add('soft');veil.classList.remove('off');help.classList.remove('away');hb.classList.remove('on')};
 veil.onclick=()=>{if(started)document.getElementById('helpok').click()};
-document.getElementById('lgtoggle').onclick=e=>{const l=document.getElementById('legend');l.classList.toggle('collapsed');e.target.textContent=l.classList.contains('collapsed')?'+':'–';glide(fitAll(),450)};
+/* the legend starts collapsed so the diagram opens centered; opening it makes room on the left */
+document.getElementById('lgtoggle').onclick=e=>{const l=document.getElementById('legend'),c=l.classList.toggle('collapsed');e.target.textContent=c?'+':'–';e.target.title=c?'Expand':'Collapse';e.target.setAttribute('aria-expanded',String(!c));glide(fitAll(),450)};
 /* selection and the side panel */
 let tab='sum',selected=null;
 function pick(e){const g=e.target.closest&&e.target.closest('svg [data-id]');svg.querySelectorAll('.hot').forEach(x=>x.classList.remove('hot'));
@@ -396,7 +397,6 @@ function setTime(t){now=Math.max(0,Math.min(T.duration,t));const end=now>=T.dura
 function tick(ts){if(!playing)return;const dt=(ts-last)/1000;last=ts;setTime(now+dt*T.duration/30);if(now>=T.duration){playing=false;document.getElementById('play').textContent='▶ Play';return}requestAnimationFrame(tick)}
 document.getElementById('play').onclick=()=>{if(playing){playing=false;document.getElementById('play').textContent='▶ Play';return}if(now>=T.duration)setTime(0);playing=true;document.getElementById('play').textContent='❚❚ Pause';last=performance.now();requestAnimationFrame(tick)};
 document.getElementById('scrub').addEventListener('input',e=>{playing=false;document.getElementById('play').textContent='▶ Play';setTime(e.target.value/1000*T.duration)});
-if(canvas.clientWidth<720){document.getElementById('legend').classList.add('collapsed');document.getElementById('lgtoggle').textContent='+'}
 vb=fitAll();setVB();show('sum');setTime(0);
 svg.classList.add('blank');  /* nothing drawn until Got it builds it */
 })();
