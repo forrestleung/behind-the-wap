@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>COSC 160 Final Project: Wired Topology Recreation</title>
+<style>
+:root{--bg:#ffffff;--fg:#1b1f24;--muted:#57606a;--line:#d0d7de;--panel:#f6f8fa;--link:#1b77b0;--accent2:#c0392b;--accent:#00693e;
+ --c0:#d9774c;--c1:#2f7fc4;--c2:#6e7781;
+ --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;--mono:ui-monospace,Menlo,Consolas,monospace}
+@media (prefers-color-scheme: dark){:root{--bg:#0d1117;--fg:#e6edf3;--muted:#9da7b3;--line:#30363d;--panel:#161b22;--link:#58a6ff;--accent2:#ff7b72;--accent:#2ea043;
+ --r0:#3a2a24;--r1:#16304a;--r2:#262a30;--r3:#1d3322;--band:#2f81f7;--c0:#f0a07c;--c1:#58a6ff;--c2:#b1bac4}
+ [data-sym=chip] use,[data-sym=battery] use,[data-sym=display] use,[data-sym=labrouter] use,[data-sym=printer] use,[data-sym=device] use{filter:brightness(2.4)}}
+*{box-sizing:border-box}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px var(--font);display:flex;flex-direction:column;overflow:hidden}
+header{padding:12px 18px 10px;border-bottom:1px solid var(--line)}
+header h1{font-size:18px;margin:0;font-weight:650}
+header p{margin:3px 0 0;color:var(--muted);font-size:13px;max-width:1000px}
+button{font:13px var(--font);padding:4px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--fg);cursor:pointer}
+button:hover{border-color:var(--accent)}
+#timeline{display:flex;align-items:center;gap:14px;padding:8px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+#play{width:78px}#scrub{flex:1;min-width:160px;accent-color:var(--accent)}
+#tlabel{font:12px var(--mono);color:var(--muted);min-width:118px}
+.counter{font:12px var(--mono)}.counter b{font-size:15px}
+#spark{width:240px;height:38px}#spark .cursor{stroke:var(--accent2);stroke-width:1.5}#spark path{fill:none;stroke-width:1.8}
+main{flex:1;display:flex;min-height:0}
+#canvas{flex:1;position:relative;overflow:hidden}
+#canvas>svg [data-id]{cursor:pointer}#canvas>svg{user-select:none;-webkit-user-select:none;-webkit-user-drag:none}
+#canvas>svg{width:100%;height:100%;display:block}
+#zhint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:8;pointer-events:none;background:rgba(0,0,0,.72);color:#fff;font:14px var(--font);padding:9px 16px;border-radius:8px;opacity:0;transition:opacity .25s}#zhint.on{opacity:1}
+#tip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font:12px var(--mono);opacity:0;transition:opacity .15s;max-width:340px;z-index:7}
+.overlay{position:absolute;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.18)}
+#legend{left:14px;bottom:14px;padding:10px 12px;font-size:12px;width:246px;z-index:4;cursor:default}
+#legend h2{margin:0 0 6px;font-size:11px;font-weight:650;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);display:flex;justify-content:space-between;align-items:center}
+#legend h2 button{padding:0 7px;font-size:12px}
+#legend .row{display:flex;align-items:center;gap:8px;margin:4px 0}
+#legend svg.sw{width:30px;height:16px;flex:none}
+#legend label{display:flex;gap:6px;align-items:center;cursor:pointer;margin:4px 0}
+#legend .btns{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}#legend .btns button{padding:2px 9px}
+#legend.collapsed .body{display:none}
+#veil{position:fixed;inset:0;background:#000;z-index:20;transition:opacity .6s ease}
+#veil.soft{background:rgba(0,0,0,.6)}#veil.off{opacity:0;pointer-events:none}
+#help{position:fixed;left:50%;top:50%;width:min(480px,calc(100% - 32px));padding:18px 20px;z-index:21;transform:translate(-50%,-50%);transition:opacity .4s ease,transform .5s cubic-bezier(.2,.8,.2,1);cursor:default}
+#help h2{margin:0 0 8px;font-size:16px}#help p{margin:7px 0;font-size:13px;line-height:1.45}
+#help.away{opacity:0;transform:translate(-50%,-50%) scale(.3);pointer-events:none}
+#helpbtn{position:absolute;top:14px;left:14px;z-index:5;opacity:0;pointer-events:none;transition:opacity .35s;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+#helpbtn.on{opacity:1;pointer-events:auto}
+aside{width:323px;max-width:40vw;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;border:0;border-radius:0;background:transparent;padding:9px;color:var(--muted)}
+.tabs button.on{color:var(--fg);box-shadow:inset 0 -2px 0 var(--accent)}
+.pane{overflow:auto;padding:12px 14px;font-size:13px;flex:1;animation:fade .25s ease;scrollbar-width:none}.pane::-webkit-scrollbar{display:none}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}}
+aside h2{font-size:14px;margin:4px 0 8px}aside h3{font-size:12px;margin:14px 0 6px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+aside table{border-collapse:collapse;width:100%;font:12px var(--mono)}
+aside td,aside th{border-bottom:1px solid var(--line);padding:3px 4px;text-align:left;vertical-align:top}
+aside a{color:var(--link)}.muted{color:var(--muted)}
+.ev{font-size:12px;color:var(--muted);margin:2px 0 6px 10px}
+.bar2{display:flex;align-items:center;gap:6px;font:11px var(--mono);margin:2px 0}
+.bar2 span.l{width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar2 i{display:block;height:9px;background:var(--link);opacity:.55;border-radius:3px;width:0;transition:width .9s cubic-bezier(.2,.8,.2,1)}
+.tag{display:inline-block;font:11px var(--font);padding:0 6px;border-radius:9px;border:1px solid var(--line);margin-left:4px}.tag.def{border-color:var(--accent2);color:var(--accent2)}
+.item{transition:opacity .4s ease,transform .5s cubic-bezier(.2,1.4,.4,1);transform-box:fill-box;transform-origin:center}
+.pre,.hidden{opacity:0!important;transform:scale(.6)}
+svg.blank>:not(.bg):not(defs),svg.blank .pkt{visibility:hidden}
+.region,.ribbon,.link,.port,.bar,text{transition:opacity .7s ease}
+.dim .item:not(.hot),.dim .link:not(.hot),.dim text:not(.hot){opacity:.18}
+.nolabels .labels{display:none}.noband .ribbon,.noband [data-id^="band"]{display:none}
+.flow .link:not(.thin){stroke-dasharray:6 8;animation:flow 1.6s linear infinite}.flow .link.red{stroke-dasharray:10 6}
+@keyframes flow{to{stroke-dashoffset:-28}}
+.pkt{fill:var(--accent2);opacity:.85}
+svg.fadein{animation:fadein 3s ease-in-out both}@keyframes fadein{from{opacity:0}to{opacity:1}}
+.born use{animation:born .9s ease-out}@keyframes born{40%{filter:drop-shadow(0 0 7px var(--accent))}}
+@media (prefers-reduced-motion: reduce){svg.fadein{animation:none}.item,.region,.link,text,#help,#veil{transition:none!important}.flow .link,.born use{animation:none}}
+@media (max-width:760px){main{flex-direction:column}aside{width:auto;max-width:none;height:42vh;border-left:0;border-top:1px solid var(--line)}#legend{width:200px}}
+
+.bg{fill:var(--bg,#ffffff)}
+.stitle{font:700 18px var(--font,Helvetica,Arial,sans-serif);fill:var(--fg,#1b1f24)}
+.rlabel{font:700 17px var(--font,Helvetica,Arial,sans-serif);fill:var(--fg,#1b1f24)}
+.rsub{font:12px var(--font,Helvetica,Arial,sans-serif);fill:var(--muted,#57606a)}
+.lbl{font:11px var(--mono,Menlo,Consolas,monospace);fill:var(--fg,#1b1f24)}
+.lbl.b{font-weight:700}
+.lbl.m{fill:var(--muted,#57606a)}
+.lbl.red{fill:var(--accent2,#c0392b);font-weight:700}
+svg.campus>text,svg.campus .labels text{paint-order:stroke;stroke:var(--halo,var(--bg,#ffffff));stroke-width:3.2px;stroke-linejoin:round}
+.region{stroke:none}
+.ribbon{fill:var(--band,#7cc4f0);opacity:.45}
+.link{fill:none;stroke:var(--link,#1b77b0);stroke-width:1.6}
+.link.inferred{stroke-dasharray:6 5}
+.link.red{stroke:var(--accent2,#c0392b);stroke-width:2}
+.link.thin{stroke-width:1;stroke:var(--muted,#57606a);opacity:.7}
+.port{fill:var(--link,#1b77b0);stroke:var(--bg,#fff);stroke-width:1.5}.port.red{fill:var(--accent2,#c0392b)}
+.bar{fill:var(--link,#1b77b0);opacity:.55;stroke:none}
+.item{cursor:pointer}
+
+</style></head><body>
+<header><h1>COSC 160 Final Project: Wired Topology Recreation</h1>
+<p>Utilizing dwell Wi-Fi captures in Irving, Thayer, and ECSC to recreate a map of which devices sit behind access points, which router serves them, and what the campus network beyond the radio looks like.</p></header>
+<div id="timeline"><button id="play">▶ Play</button>
+<input id="scrub" type="range" min="0" max="1000" value="1000" aria-label="Capture time">
+<span id="tlabel"></span><span id="counters"></span>
+<svg id="spark" viewBox="0 0 240 38" preserveAspectRatio="none"><line class="cursor" y1="0" y2="38"/></svg></div>
+<main><div id="canvas"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1052" width="1600" height="1052" class="campus blank"><defs>
+<symbol id="i-router" viewBox="0 0 60 40"><ellipse cx="30" cy="27" rx="27" ry="10" fill="#0f5c8a"/><rect x="3" y="13" width="54" height="14" fill="#1b77b0"/><ellipse cx="30" cy="13" rx="27" ry="10" fill="#3a9ad6"/>
+<path d="M19 9 l9 4 M41 17 l-9 -4 M21 17 l7 -3 M39 9 l-7 3" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></symbol>
+<symbol id="i-ap" viewBox="0 0 60 40"><rect x="8" y="22" width="44" height="13" rx="4" fill="#1b77b0"/><rect x="8" y="22" width="44" height="5" rx="3" fill="#3a9ad6"/>
+<path d="M22 16 q8 -8 16 0 M17 11 q13 -13 26 0" stroke="#1b77b0" stroke-width="2.6" fill="none" stroke-linecap="round"/><circle cx="30" cy="19" r="2.6" fill="#1b77b0"/></symbol>
+<symbol id="i-server" viewBox="0 0 40 50"><rect x="8" y="3" width="24" height="44" rx="3" fill="#1b77b0"/><rect x="8" y="3" width="24" height="7" rx="3" fill="#3a9ad6"/>
+<path d="M13 18 h14 M13 24 h14 M13 30 h14" stroke="#cfe6f6" stroke-width="2"/><circle cx="26" cy="40" r="2" fill="#7ee08a"/></symbol>
+<symbol id="i-cloud" viewBox="0 0 70 44"><path d="M18 38 a12 12 0 0 1 -1 -24 a16 16 0 0 1 30 -4 a12 12 0 0 1 11 16 a8 8 0 0 1 -2 12 z" fill="#ffffff" stroke="#1b77b0" stroke-width="2.4"/></symbol>
+<symbol id="i-cluster" viewBox="0 0 60 44"><circle cx="20" cy="26" r="13" fill="#9aa3ad"/><circle cx="40" cy="26" r="13" fill="#7b848e"/><circle cx="30" cy="16" r="13" fill="#b9c0c7"/><circle cx="30" cy="16" r="5" fill="#fff" opacity=".8"/></symbol>
+<symbol id="i-display" viewBox="0 0 50 40"><rect x="4" y="4" width="42" height="26" rx="2" fill="#2d333b"/><rect x="7" y="7" width="36" height="20" fill="#5fa8d3"/><path d="M20 30 h10 v5 h-10z" fill="#2d333b"/><rect x="14" y="35" width="22" height="3" fill="#2d333b"/></symbol>
+<symbol id="i-chip" viewBox="0 0 40 40"><rect x="10" y="10" width="20" height="20" rx="2" fill="#2d333b"/><text x="20" y="24" font-size="8" fill="#fff" text-anchor="middle" font-family="monospace" style="stroke:none">ESP</text>
+<path d="M14 6 v4 M20 6 v4 M26 6 v4 M14 30 v4 M20 30 v4 M26 30 v4 M6 14 h4 M6 20 h4 M6 26 h4 M30 14 h4 M30 20 h4 M30 26 h4" stroke="#2d333b" stroke-width="2"/></symbol>
+<symbol id="i-printer" viewBox="0 0 44 40"><rect x="12" y="4" width="20" height="10" fill="#e8e8e8" stroke="#555"/><rect x="4" y="13" width="36" height="16" rx="3" fill="#555"/><rect x="12" y="24" width="20" height="12" fill="#fff" stroke="#555"/></symbol>
+<symbol id="i-bulb" viewBox="0 0 40 44"><circle cx="20" cy="17" r="12" fill="#f3c74b" stroke="#b08a1c" stroke-width="1.5"/><rect x="15" y="28" width="10" height="9" rx="2" fill="#888"/></symbol>
+<symbol id="i-battery" viewBox="0 0 44 40"><rect x="4" y="9" width="34" height="24" rx="3" fill="#3a3f45"/><rect x="38" y="16" width="4" height="10" fill="#3a3f45"/><path d="M22 12 l-6 10 h6 l-2 8 8 -11 h-6 z" fill="#7ee08a"/></symbol>
+<symbol id="i-laptop" viewBox="0 0 50 40"><rect x="9" y="6" width="32" height="21" rx="2" fill="#9aa3ad"/><rect x="11" y="8" width="28" height="17" fill="#dfe4e8"/><path d="M4 30 h42 l-3 4 h-36 z" fill="#7b848e"/></symbol>
+<symbol id="i-device" viewBox="0 0 40 40"><rect x="8" y="8" width="24" height="24" rx="5" fill="#7b848e"/><circle cx="20" cy="20" r="5" fill="#dfe4e8"/></symbol>
+<symbol id="i-labrouter" viewBox="0 0 60 40"><rect x="6" y="18" width="48" height="14" rx="4" fill="#4a4f57"/><path d="M14 18 v-12 M46 18 v-12" stroke="#4a4f57" stroke-width="3" stroke-linecap="round"/><circle cx="16" cy="25" r="2" fill="#7ee08a"/><circle cx="24" cy="25" r="2" fill="#7ee08a"/></symbol>
+</defs><rect class="bg" width="1600" height="1052"/><path class="region" fill="var(--r0,#fbe3d9)" d="M527.3,486.7 Q537.0,622.0 528.8,759.1 Q520.7,896.1 492.8,930.3 Q465.0,964.5 375.8,973.2 Q286.7,982.0 193.1,981.6 Q99.6,981.3 77.4,937.2 Q55.2,893.2 49.4,757.6 Q43.6,622.0 51.0,488.2 Q58.3,354.4 81.1,312.7 Q103.9,270.9 195.3,256.4 Q286.7,242.0 373.7,264.8 Q460.7,287.7 489.2,319.6 Q517.6,351.5 527.3,486.7 Z"/>
+<path class="region" fill="var(--r1,#d8ecfa)" d="M1042.1,484.8 Q1049.9,622.0 1041.0,757.9 Q1032.1,893.9 1002.9,924.8 Q973.8,955.8 886.9,977.9 Q800.0,1000.0 708.1,987.5 Q616.2,975.0 594.0,932.1 Q571.9,889.3 564.2,755.6 Q556.5,622.0 563.1,487.1 Q569.7,352.2 591.2,307.2 Q612.7,262.2 706.3,261.1 Q800.0,260.0 888.7,270.7 Q977.4,281.4 1005.8,314.5 Q1034.3,347.6 1042.1,484.8 Z"/>
+<path class="region" fill="var(--r2,#e6e7e9)" d="M1555.7,485.2 Q1564.4,622.0 1550.4,752.7 Q1536.4,883.3 1515.2,926.1 Q1493.9,968.8 1403.6,985.8 Q1313.3,1002.7 1223.7,984.5 Q1134.1,966.3 1109.3,928.2 Q1084.5,890.1 1077.8,756.0 Q1071.1,622.0 1072.5,481.8 Q1074.0,341.6 1103.4,308.4 Q1132.8,275.2 1223.1,269.0 Q1313.3,262.7 1404.3,267.7 Q1495.2,272.7 1521.1,310.5 Q1546.9,348.4 1555.7,485.2 Z"/>
+<path class="region" fill="var(--r3,#e4f2e1)" d="M1554.1,69.9 Q1563.9,106.0 1556.3,143.0 Q1548.7,179.9 1526.0,189.7 Q1503.3,199.5 1426.7,201.1 Q1350.0,202.6 1271.0,202.5 Q1191.9,202.4 1171.2,191.3 Q1150.6,180.2 1147.2,143.1 Q1143.9,106.0 1149.5,69.8 Q1155.1,33.5 1175.5,22.8 Q1195.9,12.0 1272.9,7.3 Q1350.0,2.6 1424.7,8.8 Q1499.4,14.9 1521.8,24.3 Q1544.2,33.8 1554.1,69.9 Z"/>
+<path class="ribbon item" data-id="band39" d="M836.0,536 C1056.7,512 1056.7,512 1277.3,536 L1277.3,568 C1056.7,592 1056.7,592 836.0,568 Z"/>
+<path class="link inferred" d="M848.0,88.0 Q1004.0,87.0 1160.0,86.0"/>
+<path class="link inferred thin" d="M752.0,90.0 Q509.0,91.0 266.0,92.0"/>
+<path class="link red" d="M774.3,120.0 Q530.5,189.0 286.7,258.0" data-id="itf7"/>
+<path class="link thin" d="M286.7,341.0 Q286.7,359.5 286.7,378.0"/>
+<path class="link thin" d="M286.7,458.0 Q286.7,492.0 286.7,526.0"/>
+<path class="link red" d="M790.4,120.0 Q771.2,189.0 784.0,258.0" data-id="itf12"/>
+<path class="link inferred" d="M800.0,120.0 Q800.0,189.0 800.0,258.0" data-id="itf13"/>
+<path class="link inferred" d="M809.6,120.0 Q828.8,189.0 816.0,258.0" data-id="itf14"/>
+<path class="link thin" d="M800.0,371.0 Q800.0,374.5 800.0,378.0"/>
+<path class="link thin" d="M800.0,458.0 Q800.0,492.0 800.0,526.0"/>
+<path class="link red" d="M820.9,120.0 Q1055.1,189.0 1305.3,258.0" data-id="itf25"/>
+<path class="link inferred" d="M830.5,120.0 Q1083.9,189.0 1321.3,258.0" data-id="itf26"/>
+<path class="link thin" d="M1313.3,356.0 Q1313.3,367.0 1313.3,378.0"/>
+<path class="link thin" d="M1313.3,458.0 Q1313.3,492.0 1313.3,526.0"/>
+<g class="item" data-id="core1" data-sym="router"><use href="#i-router" x="754.0" y="61.0" width="92" height="62"/><title>campus routing</title></g>
+<g class="item" data-id="svc2" data-sym="server"><use href="#i-server" x="1188.0" y="64.0" width="34" height="44"/><title>DHCP server 10.17.15.247</title></g>
+<g class="item" data-id="svc3" data-sym="server"><use href="#i-server" x="1293.0" y="64.0" width="34" height="44"/><title>DHCP server 10.17.15.250</title></g>
+<g class="item" data-id="svc4" data-sym="server"><use href="#i-server" x="1463.0" y="64.0" width="34" height="44"/><title>DNS 129.170.17.4</title></g>
+<g class="item" data-id="other5" data-sym="cloud"><use href="#i-cloud" x="155.0" y="53.0" width="110" height="70"/><title>other subnets</title></g>
+<circle class="port red" cx="286.7" cy="258.0" r="3.5" data-id="itf7"/>
+<g class="item" data-id="ap8" data-sym="ap"><use href="#i-ap" x="254.7" y="381.0" width="64" height="42"/><title>78 Mist APs</title></g>
+<g class="item" data-id="wired9" data-sym="cluster"><use href="#i-cluster" x="256.7" y="530.0" width="60" height="44"/><title>2 wired-side devices</title></g>
+<g class="item" data-id="dev10" data-sym="display"><use href="#i-display" x="269.7" y="691.0" width="34" height="30"/><title>Samsung QMR-B Series</title></g>
+<circle class="port red" cx="784.0" cy="258.0" r="3.5" data-id="itf12"/>
+<circle class="port inferred" cx="800.0" cy="258.0" r="3.5" data-id="itf13"/>
+<circle class="port inferred" cx="816.0" cy="258.0" r="3.5" data-id="itf14"/>
+<g class="item" data-id="ap15" data-sym="ap"><use href="#i-ap" x="768.0" y="381.0" width="64" height="42"/><title>91 Mist APs</title></g>
+<g class="item" data-id="wired16" data-sym="cluster"><use href="#i-cluster" x="770.0" y="530.0" width="60" height="44"/><title>670 wired-side devices</title></g>
+<g class="item" data-id="dev17" data-sym="chip"><use href="#i-chip" x="654.0" y="691.0" width="34" height="30"/><title>esp32c3-FA35D4</title></g>
+<g class="item" data-id="dev18" data-sym="chip"><use href="#i-chip" x="740.0" y="691.0" width="34" height="30"/><title>esp32c3-F755C8</title></g>
+<g class="item" data-id="dev19" data-sym="battery"><use href="#i-battery" x="826.0" y="691.0" width="34" height="30"/><title>ecoflow</title></g>
+<g class="item" data-id="dev20" data-sym="battery"><use href="#i-battery" x="912.0" y="691.0" width="34" height="30"/><title>ecoflow</title></g>
+<g class="item" data-id="dev21" data-sym="display"><use href="#i-display" x="697.0" y="751.0" width="34" height="30"/><title>Display</title></g>
+<g class="item" data-id="dev22" data-sym="display"><use href="#i-display" x="783.0" y="751.0" width="34" height="30"/><title>Display</title></g>
+<g class="item" data-id="dev23" data-sym="display"><use href="#i-display" x="869.0" y="751.0" width="34" height="30"/><title>Display</title></g>
+<circle class="port red" cx="1305.3" cy="258.0" r="3.5" data-id="itf25"/>
+<circle class="port inferred" cx="1321.3" cy="258.0" r="3.5" data-id="itf26"/>
+<g class="item" data-id="ap27" data-sym="ap"><use href="#i-ap" x="1281.3" y="381.0" width="64" height="42"/><title>97 Mist APs</title></g>
+<g class="item" data-id="wired28" data-sym="cluster"><use href="#i-cluster" x="1283.3" y="530.0" width="60" height="44"/><title>522 wired-side devices</title></g>
+<g class="item" data-id="dev29" data-sym="chip"><use href="#i-chip" x="1167.3" y="691.0" width="34" height="30"/><title>esp32c3-0B34FC</title></g>
+<g class="item" data-id="dev30" data-sym="printer"><use href="#i-printer" x="1253.3" y="691.0" width="34" height="30"/><title>EPSON543871</title></g>
+<g class="item" data-id="dev31" data-sym="chip"><use href="#i-chip" x="1339.3" y="691.0" width="34" height="30"/><title>esp32c3-28F6F4</title></g>
+<g class="item" data-id="dev32" data-sym="device"><use href="#i-device" x="1425.3" y="691.0" width="34" height="30"/><title>android-dhcp-8.1.0</title></g>
+<g class="item" data-id="dev33" data-sym="display"><use href="#i-display" x="1210.3" y="751.0" width="34" height="30"/><title>Display</title></g>
+<g class="item" data-id="dev34" data-sym="display"><use href="#i-display" x="1296.3" y="751.0" width="34" height="30"/><title>Display</title></g>
+<g class="item" data-id="dev35" data-sym="display"><use href="#i-display" x="1382.3" y="751.0" width="34" height="30"/><title>Display</title></g>
+<g class="item" data-id="lab36" data-sym="labrouter"><use href="#i-labrouter" x="1158.3" y="839.0" width="50" height="34"/><title>dalilab</title></g>
+<g class="item" data-id="lab37" data-sym="labrouter"><use href="#i-labrouter" x="1288.3" y="839.0" width="50" height="34"/><title>dalilab-south</title></g>
+<g class="item" data-id="lab38" data-sym="labrouter"><use href="#i-labrouter" x="1418.3" y="839.0" width="50" height="34"/><title>(no SSID)</title></g>
+<g class="labels">
+<text class="rlabel" x="800.0" y="52.0" text-anchor="middle" data-id="core1" style="--halo:var(--bg,#ffffff)">Campus routing</text>
+<text class="lbl m" x="800.0" y="138.0" text-anchor="middle" data-id="core1" style="--halo:var(--bg,#ffffff)">4 router interfaces</text>
+<text class="rlabel" x="1350.0" y="34.0" text-anchor="middle" style="--halo:var(--r3,#e4f2e1)">Central services</text>
+<text class="lbl" x="1205.0" y="122.0" text-anchor="middle" data-id="svc2" style="--halo:var(--r3,#e4f2e1)">10.17.15.247</text>
+<text class="lbl m" x="1205.0" y="136.0" text-anchor="middle" data-id="svc2" style="--halo:var(--r3,#e4f2e1)">DHCP</text>
+<text class="lbl" x="1310.0" y="122.0" text-anchor="middle" data-id="svc3" style="--halo:var(--r3,#e4f2e1)">10.17.15.250</text>
+<text class="lbl m" x="1310.0" y="136.0" text-anchor="middle" data-id="svc3" style="--halo:var(--r3,#e4f2e1)">DHCP</text>
+<text class="lbl" x="1480.0" y="122.0" text-anchor="middle" data-id="svc4" style="--halo:var(--r3,#e4f2e1)">129.170.17.4</text>
+<text class="lbl m" x="1480.0" y="136.0" text-anchor="middle" data-id="svc4" style="--halo:var(--r3,#e4f2e1)">DNS · 2 hops</text>
+<text class="lbl m" x="1350.0" y="162.0" text-anchor="middle" style="--halo:var(--r3,#e4f2e1)">dartmouth.edu · Lease 3600 s</text>
+<text class="rlabel" x="210.0" y="44.0" text-anchor="middle" data-id="other5" style="--halo:var(--bg,#ffffff)">Elsewhere on campus</text>
+<text class="lbl" x="210.0" y="140.0" text-anchor="middle" data-id="other5" style="--halo:var(--bg,#ffffff)">Gateway 172.24.0.1</text>
+<text class="lbl" x="210.0" y="154.0" text-anchor="middle" data-id="other5" style="--halo:var(--bg,#ffffff)">Gateway 172.24.48.1</text>
+<text class="rlabel" x="286.7" y="290.0" text-anchor="middle" data-id="bld6" style="--halo:var(--r0,#fbe3d9)">Irving</text>
+<text class="rsub" x="286.7" y="308.0" text-anchor="middle" data-id="bld6" style="--halo:var(--r0,#fbe3d9)">Nov 13 ch100 · Nov 16 ch1 · Nov 16 ch6</text>
+<text class="lbl red" x="286.7" y="332.0" text-anchor="middle" data-id="itf7" style="--halo:var(--r0,#fbe3d9)">…06:08:39 · 172.27.176.1/20 · Gateway</text>
+<text class="lbl b" x="286.7" y="436.0" text-anchor="middle" data-id="ap8" style="--halo:var(--r0,#fbe3d9)">78 Mist access points</text>
+<text class="lbl m" x="286.7" y="450.0" text-anchor="middle" data-id="ap8" style="--halo:var(--r0,#fbe3d9)">eduroam · Public · IoT</text>
+<text class="lbl b" x="286.7" y="590.0" text-anchor="middle" data-id="wired9" id="cnt-irving" style="--halo:var(--r0,#fbe3d9)">2 behind the WAPs</text>
+<text class="lbl m" x="286.7" y="604.0" text-anchor="middle" data-id="wired9" id="sub-irving" style="--halo:var(--r0,#fbe3d9)">2 well-attested · 0 Wi-Fi elsewhere</text>
+<rect class="bar" x="166.7" y="620.0" width="40.0" height="8" rx="2"/>
+<text class="lbl m" x="212.7" y="628.0" text-anchor="start" data-id="wired9" style="--halo:var(--r0,#fbe3d9)">00:00:00 2</text>
+<text class="lbl m" x="286.7" y="674.0" text-anchor="middle" style="--halo:var(--r0,#fbe3d9)">Devices that name themselves</text>
+<text class="lbl" x="286.7" y="734.0" text-anchor="middle" data-id="dev10" style="--halo:var(--r0,#fbe3d9)">Samsung QMR…</text>
+<text class="rlabel" x="800.0" y="290.0" text-anchor="middle" data-id="bld11" style="--halo:var(--r1,#d8ecfa)">Thayer</text>
+<text class="rsub" x="800.0" y="308.0" text-anchor="middle" data-id="bld11" style="--halo:var(--r1,#d8ecfa)">Nov 13 ch6 · Nov 16 ch6</text>
+<text class="lbl red" x="800.0" y="332.0" text-anchor="middle" data-id="itf12" style="--halo:var(--r1,#d8ecfa)">…06:00:46 · 172.27.160.1/20 · Gateway</text>
+<text class="lbl m" x="800.0" y="347.0" text-anchor="middle" data-id="itf13" style="--halo:var(--r1,#d8ecfa)">…06:00:47 · Likely</text>
+<text class="lbl m" x="800.0" y="362.0" text-anchor="middle" data-id="itf14" style="--halo:var(--r1,#d8ecfa)">…06:09:80 · Likely</text>
+<text class="lbl b" x="800.0" y="436.0" text-anchor="middle" data-id="ap15" style="--halo:var(--r1,#d8ecfa)">91 Mist access points</text>
+<text class="lbl m" x="800.0" y="450.0" text-anchor="middle" data-id="ap15" style="--halo:var(--r1,#d8ecfa)">IoT · eduroam · Public</text>
+<text class="lbl b" x="800.0" y="590.0" text-anchor="middle" data-id="wired16" id="cnt-thayer" style="--halo:var(--r1,#d8ecfa)">670 behind the WAPs</text>
+<text class="lbl m" x="800.0" y="604.0" text-anchor="middle" data-id="wired16" id="sub-thayer" style="--halo:var(--r1,#d8ecfa)">591 well-attested · 109 Wi-Fi elsewhere</text>
+<rect class="bar" x="680.0" y="620.0" width="40.0" height="8" rx="2"/>
+<text class="lbl m" x="726.0" y="628.0" text-anchor="start" data-id="wired16" style="--halo:var(--r1,#d8ecfa)">Apple 344</text>
+<rect class="bar" x="810.0" y="620.0" width="14.1" height="8" rx="2"/>
+<text class="lbl m" x="856.0" y="628.0" text-anchor="start" data-id="wired16" style="--halo:var(--r1,#d8ecfa)">Intel 121</text>
+<rect class="bar" x="680.0" y="636.0" width="6.3" height="8" rx="2"/>
+<text class="lbl m" x="726.0" y="644.0" text-anchor="start" data-id="wired16" style="--halo:var(--r1,#d8ecfa)">Mist 54</text>
+<rect class="bar" x="810.0" y="636.0" width="4.7" height="8" rx="2"/>
+<text class="lbl m" x="856.0" y="644.0" text-anchor="start" data-id="wired16" style="--halo:var(--r1,#d8ecfa)">Espressif 40</text>
+<text class="lbl m" x="800.0" y="674.0" text-anchor="middle" style="--halo:var(--r1,#d8ecfa)">Devices that name themselves</text>
+<text class="lbl" x="671.0" y="734.0" text-anchor="middle" data-id="dev17" style="--halo:var(--r1,#d8ecfa)">esp32c3-FA3…</text>
+<text class="lbl" x="757.0" y="734.0" text-anchor="middle" data-id="dev18" style="--halo:var(--r1,#d8ecfa)">esp32c3-F75…</text>
+<text class="lbl" x="843.0" y="734.0" text-anchor="middle" data-id="dev19" style="--halo:var(--r1,#d8ecfa)">ecoflow</text>
+<text class="lbl" x="929.0" y="734.0" text-anchor="middle" data-id="dev20" style="--halo:var(--r1,#d8ecfa)">ecoflow</text>
+<text class="lbl" x="714.0" y="794.0" text-anchor="middle" data-id="dev21" style="--halo:var(--r1,#d8ecfa)">Display</text>
+<text class="lbl" x="800.0" y="794.0" text-anchor="middle" data-id="dev22" style="--halo:var(--r1,#d8ecfa)">Display</text>
+<text class="lbl" x="886.0" y="794.0" text-anchor="middle" data-id="dev23" style="--halo:var(--r1,#d8ecfa)">Display</text>
+<text class="lbl m" x="800.0" y="940.0" text-anchor="middle" style="--halo:var(--r1,#d8ecfa)">IGMP querier …af:52:a7</text>
+<text class="lbl m" x="800.0" y="954.0" text-anchor="middle" style="--halo:var(--r1,#d8ecfa)">5 IoT IPv6 advertisers · No campus RA</text>
+<text class="rlabel" x="1313.3" y="290.0" text-anchor="middle" data-id="bld24" style="--halo:var(--r2,#e6e7e9)">ECSC</text>
+<text class="rsub" x="1313.3" y="308.0" text-anchor="middle" data-id="bld24" style="--halo:var(--r2,#e6e7e9)">Nov 13 ch44 · Nov 16 ch6</text>
+<text class="lbl red" x="1313.3" y="332.0" text-anchor="middle" data-id="itf25" style="--halo:var(--r2,#e6e7e9)">…06:00:46 · 172.27.160.1/20 · Gateway</text>
+<text class="lbl m" x="1313.3" y="347.0" text-anchor="middle" data-id="itf26" style="--halo:var(--r2,#e6e7e9)">…06:00:47 · Likely</text>
+<text class="lbl b" x="1313.3" y="436.0" text-anchor="middle" data-id="ap27" style="--halo:var(--r2,#e6e7e9)">97 Mist access points</text>
+<text class="lbl m" x="1313.3" y="450.0" text-anchor="middle" data-id="ap27" style="--halo:var(--r2,#e6e7e9)">eduroam · Public · IoT</text>
+<text class="lbl b" x="1313.3" y="590.0" text-anchor="middle" data-id="wired28" id="cnt-ecsc" style="--halo:var(--r2,#e6e7e9)">522 behind the WAPs</text>
+<text class="lbl m" x="1313.3" y="604.0" text-anchor="middle" data-id="wired28" id="sub-ecsc" style="--halo:var(--r2,#e6e7e9)">364 well-attested · 102 Wi-Fi elsewhere</text>
+<rect class="bar" x="1193.3" y="620.0" width="40.0" height="8" rx="2"/>
+<text class="lbl m" x="1239.3" y="628.0" text-anchor="start" data-id="wired28" style="--halo:var(--r2,#e6e7e9)">Apple 256</text>
+<rect class="bar" x="1323.3" y="620.0" width="11.7" height="8" rx="2"/>
+<text class="lbl m" x="1369.3" y="628.0" text-anchor="start" data-id="wired28" style="--halo:var(--r2,#e6e7e9)">Intel 75</text>
+<rect class="bar" x="1193.3" y="636.0" width="8.1" height="8" rx="2"/>
+<text class="lbl m" x="1239.3" y="644.0" text-anchor="start" data-id="wired28" style="--halo:var(--r2,#e6e7e9)">Mist 52</text>
+<rect class="bar" x="1323.3" y="636.0" width="7.2" height="8" rx="2"/>
+<text class="lbl m" x="1369.3" y="644.0" text-anchor="start" data-id="wired28" style="--halo:var(--r2,#e6e7e9)">Espressif 46</text>
+<text class="lbl m" x="1313.3" y="674.0" text-anchor="middle" style="--halo:var(--r2,#e6e7e9)">Devices that name themselves</text>
+<text class="lbl" x="1184.3" y="734.0" text-anchor="middle" data-id="dev29" style="--halo:var(--r2,#e6e7e9)">esp32c3-0B3…</text>
+<text class="lbl" x="1270.3" y="734.0" text-anchor="middle" data-id="dev30" style="--halo:var(--r2,#e6e7e9)">EPSON543871</text>
+<text class="lbl" x="1356.3" y="734.0" text-anchor="middle" data-id="dev31" style="--halo:var(--r2,#e6e7e9)">esp32c3-28F…</text>
+<text class="lbl" x="1442.3" y="734.0" text-anchor="middle" data-id="dev32" style="--halo:var(--r2,#e6e7e9)">android-dhc…</text>
+<text class="lbl" x="1227.3" y="794.0" text-anchor="middle" data-id="dev33" style="--halo:var(--r2,#e6e7e9)">Display</text>
+<text class="lbl" x="1313.3" y="794.0" text-anchor="middle" data-id="dev34" style="--halo:var(--r2,#e6e7e9)">Display</text>
+<text class="lbl" x="1399.3" y="794.0" text-anchor="middle" data-id="dev35" style="--halo:var(--r2,#e6e7e9)">Display</text>
+<text class="lbl m" x="1313.3" y="822.0" text-anchor="middle" style="--halo:var(--r2,#e6e7e9)">Lab and private networks</text>
+<text class="lbl b" x="1183.3" y="886.0" text-anchor="middle" data-id="lab36" style="--halo:var(--r2,#e6e7e9)">dalilab</text>
+<text class="lbl m" x="1183.3" y="900.0" text-anchor="middle" data-id="lab36" style="--halo:var(--r2,#e6e7e9)">11 devices</text>
+<text class="lbl b" x="1313.3" y="886.0" text-anchor="middle" data-id="lab37" style="--halo:var(--r2,#e6e7e9)">dalilab-south</text>
+<text class="lbl m" x="1313.3" y="900.0" text-anchor="middle" data-id="lab37" style="--halo:var(--r2,#e6e7e9)">1 devices</text>
+<text class="lbl b" x="1443.3" y="886.0" text-anchor="middle" data-id="lab38" style="--halo:var(--r2,#e6e7e9)">(no SSID)</text>
+<text class="lbl m" x="1443.3" y="900.0" text-anchor="middle" data-id="lab38" style="--halo:var(--r2,#e6e7e9)">XiaomiMobile</text>
+<text class="lbl m" x="1313.3" y="940.0" text-anchor="middle" style="--halo:var(--r2,#e6e7e9)">IGMP querier …da:8d:03, …af:52:a7</text>
+<text class="lbl m" x="1313.3" y="954.0" text-anchor="middle" style="--halo:var(--r2,#e6e7e9)">4 IoT IPv6 advertisers · No campus RA</text>
+<text class="lbl b" x="1056.7" y="500.0" text-anchor="middle" data-id="band39" style="--halo:var(--bg,#ffffff)">Shared IoT domain</text>
+<text class="lbl" x="1056.7" y="513.0" text-anchor="middle" data-id="band39" id="band-count" style="--halo:var(--bg,#ffffff)">274 in both</text>
+</g></svg>
+<div id="tip"></div>
+<div id="zhint" aria-hidden="true">Hold <b class="zk">Ctrl</b> and scroll to zoom</div>
+<div id="legend" class="overlay"><h2>Legend &amp; view <button id="lgtoggle" title="Collapse">–</button></h2><div class="body">
+<div class="row"><svg class="sw"><path d="M2 8 H28" stroke="var(--accent2)" stroke-width="2.2"/></svg>Gateway, proven by DHCP</div>
+<div class="row"><svg class="sw"><path d="M2 8 H28" stroke="var(--link)" stroke-width="1.8" stroke-dasharray="5 4"/></svg>Inferred link</div>
+<div class="row"><svg class="sw"><rect x="1" y="3" width="28" height="10" rx="5" fill="var(--band,#7cc4f0)" opacity=".55"/></svg>Shared broadcast domain</div>
+<div class="row"><svg class="sw" viewBox="0 0 60 40"><use href="#i-router"/></svg>Router interfaces</div>
+<div class="row"><svg class="sw" viewBox="0 0 60 40"><use href="#i-ap"/></svg>Campus access points</div>
+<div class="row"><svg class="sw" viewBox="0 0 60 44"><use href="#i-cluster"/></svg>Devices behind the WAPs</div>
+<div class="row"><svg class="sw" viewBox="0 0 60 40"><use href="#i-labrouter"/></svg>Lab or private router</div>
+<hr style="border:0;border-top:1px solid var(--line);margin:8px 0">
+<div class="btns"><button id="zin" title="Zoom in">+</button><button id="zout" title="Zoom out">−</button><button id="zfit">Fit</button><button id="rebuild">Rebuild</button></div>
+</div></div>
+<div id="veil"></div>
+<div id="help" class="overlay" role="dialog" aria-modal="true"><h2>How to read this</h2>
+<p>Each shaded region is a building, drawn from its captures. The routed core sits at the top; every link down to a building is one router interface.</p>
+<p><b style="color:var(--accent2)">Red links</b> are gateways proven by DHCP replies; <b>dashed links</b> are inferred. The blue ribbon joins buildings whose access points re-send the same wired-side devices: one broadcast domain.</p>
+<p>Press <b>Got it</b> to build the network and start the replay. <b>Play</b> replays each building's longest capture, aligned at its start: devices appear when first heard and the counts climb. Click anything for its evidence; a building's name links to its own graph. Hold <b class="zk">Ctrl</b> and scroll, pinch, or use + and − to zoom; Fit shows the whole campus again.</p>
+<p class="muted">No switch is drawn because none is visible in any capture.</p>
+<button id="helpok">Got it</button></div>
+<button id="helpbtn">Instructions</button>
+</div>
+<aside><div class="tabs"><button data-tab="device" class="on">Device</button><button data-tab="net">Wired network</button><button data-tab="sum">Summary</button></div>
+<div class="pane" id="pane"></div></aside></main>
+<script type="application/json" id="data">{"info": {"core1": {"what": "campus routing", "router interfaces seen": 4, "MAC family": "00:00:00:06:xx:xx (administratively assigned)", "note": "the frames show interfaces, not chassis: one or more routers"}, "svc2": {"what": "DHCP server", "ip": "10.17.15.247", "TTL as received": [64], "seen": "source of every DHCP reply, in every building"}, "svc3": {"what": "DHCP server", "ip": "10.17.15.250", "TTL as received": [64], "seen": "source of every DHCP reply, in every building"}, "svc4": {"what": "DNS resolver (DHCP option 6)", "ip": "129.170.17.4", "TTL as received": [62], "reading": "2 routed hops if it starts at 64"}, "other5": {"what": "gateways of other subnets", "how": "a roaming device ARPed for the gateways of networks it had visited (detecting network attachment, RFC 4436)", "gateways": {"172.24.0.1": {"ECSC": 14}, "172.24.48.1": {"ECSC": 3}}}, "bld6": {"building": "Irving", "captures": ["Nov 13 ch100: 336,391 frames, 30 min, 2 wired", "Nov 16 ch1: 104,351 frames, 16 min, 2 wired", "Nov 16 ch6: 170,018 frames, 15 min, 1 wired"], "replayed capture": "Nov 13 ch100", "subnets (DHCP)": ["172.27.176.0/20"], "gateways": ["172.27.176.1 at 00:00:00:06:08:39 (dhcp)"], "_pages": [["Nov 16 ch1", "irving-1116-ch1.html"], ["Nov 16 ch6", "irving-1116-ch6.html"]]}, "itf7": {"interface": "00:00:00:06:08:39", "role": "router interface", "ips": ["172.27.176.1"], "low16 (VLAN hint)": 2105, "seen in": "Irving", "broadcasts per second": 0.0, "evidence": ["source of 3 DHCP replies (router None, mask None)", "source of 5 DHCP replies (router 172.27.176.1, mask 255.255.240.0)"]}, "ap8": {"building": "Irving", "campus APs": 78, "vendor": "Mist", "SSIDs (APs each)": {"eduroam": 22, "Dartmouth Public": 22, "Dartmouth IoT": 16, "Passpoint": 6}, "all APs heard": 80}, "wired9": {"building": "Irving", "wired behind the WAPs (all captures)": 2, "well-attested (21+ frames)": 2, "Wi-Fi clients elsewhere": 0, "vendors": {"00:00:00": 2}, "reading": "devices reached through the wire from this spot; many are Wi-Fi clients of other APs whose broadcasts the VLAN floods"}, "dev10": {"name": "Samsung QMR-B Series", "mac": "1c:af:4a:96:80:35", "DHCP parameter list": "3,1,252,42,6,12", "behind the WAPs": false}, "bld11": {"building": "Thayer", "captures": ["Nov 13 ch6: 420,373 frames, 30 min, 198 wired", "Nov 16 ch6: 2,299,387 frames, 90 min, 628 wired"], "replayed capture": "Nov 16 ch6", "subnets (DHCP)": ["172.27.160.0/20"], "gateways": ["172.27.160.1 at 00:00:00:06:00:46 (dhcp)"], "_pages": [["Nov 16 ch6", "thayer-1116-ch6.html"]]}, "itf12": {"interface": "00:00:00:06:00:46", "role": "router interface", "ips": ["172.27.160.1"], "low16 (VLAN hint)": 70, "seen in": "Thayer", "broadcasts per second": 4.28, "evidence": ["source of 4 DHCP replies (router 172.27.160.1, mask 255.255.240.0)", "ARPs as 172.27.160.1, the DHCP router", "source of 209 DHCP replies (router 172.27.160.1, mask 255.255.240.0)"]}, "itf13": {"interface": "00:00:00:06:00:47", "role": "likely router interface", "ips": "none", "low16 (VLAN hint)": 71, "seen in": "Thayer", "broadcasts per second": 14.04, "evidence": ["steady broadcaster: 14.0 broadcasts/s, re-sent by 8 BSSIDs"]}, "itf14": {"interface": "00:00:00:06:09:80", "role": "likely router interface", "ips": "none", "low16 (VLAN hint)": 2432, "seen in": "Thayer", "broadcasts per second": 2.35, "evidence": ["steady broadcaster: 2.4 broadcasts/s, re-sent by 8 BSSIDs"]}, "ap15": {"building": "Thayer", "campus APs": 91, "vendor": "Mist", "SSIDs (APs each)": {"Dartmouth IoT": 16, "eduroam": 16, "Dartmouth Public": 16, "iot": 3}, "all APs heard": 100}, "wired16": {"building": "Thayer", "wired behind the WAPs (all captures)": 670, "well-attested (21+ frames)": 591, "Wi-Fi clients elsewhere": 109, "vendors": {"Apple": 344, "Intel": 121, "Mist": 54, "Espressif": 40, "CloudNetwork": 15, "TpLinkTechno": 13, "AzureWaveTec": 9, "TPLink": 9, "HuiZhouGaosh": 6, "RaspberryPiT": 6}, "reading": "devices reached through the wire from this spot; many are Wi-Fi clients of other APs whose broadcasts the VLAN floods"}, "dev17": {"name": "esp32c3-FA35D4", "mac": "74:4d:bd:fa:35:d4", "DHCP parameter list": "1,3,28,6,42", "behind the WAPs": false}, "dev18": {"name": "esp32c3-F755C8", "mac": "f0:f5:bd:f7:55:c8", "DHCP parameter list": "1,3,28,6,42", "behind the WAPs": false}, "dev19": {"name": "ecoflow", "mac": "9c:9e:6e:7b:28:00", "DHCP parameter list": "1,3,28,6", "behind the WAPs": false}, "dev20": {"name": "ecoflow", "mac": "54:32:04:38:5f:40", "DHCP parameter list": "1,3,28,6", "behind the WAPs": false}, "dev21": {"device": "Display", "mac": "04:cb:01:8a:89:01", "vendor": "SamsungElect", "groups": {"IPv4 multicast x.0.0.7": 3958, "SSDP/UPnP (239.255.255.250)": 1887, "broadcast (ARP, DHCP, NetBIOS)": 113, "IPv6 all-routers (router solicitations)": 5}, "reading": "announces itself over SSDP and multicasts, as signage displays do"}, "dev22": {"device": "Display", "mac": "24:fc:e5:85:a3:4c", "vendor": "SamsungElect", "groups": {"IPv4 multicast x.0.0.7": 4064, "SSDP/UPnP (239.255.255.250)": 1890, "broadcast (ARP, DHCP, NetBIOS)": 5}, "reading": "announces itself over SSDP and multicasts, as signage displays do"}, "dev23": {"device": "Display", "mac": "b0:99:d7:2a:58:30", "vendor": "SamsungElect", "groups": {"IPv4 multicast x.0.0.7": 3982, "SSDP/UPnP (239.255.255.250)": 1854, "broadcast (ARP, DHCP, NetBIOS)": 777}, "reading": "announces itself over SSDP and multicasts, as signage displays do"}, "bld24": {"building": "ECSC", "captures": ["Nov 13 ch44: 1,255,848 frames, 30 min, 10 wired", "Nov 16 ch6: 612,240 frames, 45 min, 515 wired"], "replayed capture": "Nov 16 ch6", "subnets (DHCP)": ["172.27.160.0/20"], "gateways": ["172.27.160.1 at 00:00:00:06:00:46 (arp_guess, dhcp)"], "_pages": [["Nov 16 ch6", "ecsc-1116-ch6.html"]]}, "itf25": {"interface": "00:00:00:06:00:46", "role": "router interface", "ips": ["172.27.160.1"], "low16 (VLAN hint)": 70, "seen in": "ECSC", "broadcasts per second": 3.11, "evidence": ["source of 5 DHCP replies (router 172.27.160.1, mask 255.255.240.0)", "ARPs as 172.27.160.1, the DHCP router", "steady broadcaster: 3.1 broadcasts/s, re-sent by 17 BSSIDs"]}, "itf26": {"interface": "00:00:00:06:00:47", "role": "likely router interface", "ips": "none", "low16 (VLAN hint)": 71, "seen in": "ECSC", "broadcasts per second": 3.37, "evidence": ["steady broadcaster: 3.4 broadcasts/s, re-sent by 10 BSSIDs"]}, "ap27": {"building": "ECSC", "campus APs": 97, "vendor": "Mist", "SSIDs (APs each)": {"eduroam": 14, "Dartmouth Public": 14, "Dartmouth IoT": 10, "Passpoint": 4, "iot": 2}, "all APs heard": 119}, "wired28": {"building": "ECSC", "wired behind the WAPs (all captures)": 522, "well-attested (21+ frames)": 364, "Wi-Fi clients elsewhere": 102, "vendors": {"Apple": 256, "Intel": 75, "Mist": 52, "Espressif": 46, "CloudNetwork": 13, "AzureWaveTec": 11, "TpLinkTechno": 10, "00:00:00": 8, "TPLink": 7, "SamsungElect": 4}, "reading": "devices reached through the wire from this spot; many are Wi-Fi clients of other APs whose broadcasts the VLAN floods"}, "dev29": {"name": "esp32c3-0B34FC", "mac": "e4:b3:23:0b:34:fc", "DHCP parameter list": "1,3,28,6,42", "behind the WAPs": false}, "dev30": {"name": "EPSON543871", "mac": "58:05:d9:54:38:71", "DHCP parameter list": "1,3,6,12,15,28", "behind the WAPs": false}, "dev31": {"name": "esp32c3-28F6F4", "mac": "a0:85:e3:28:f6:f4", "DHCP parameter list": "1,3,28,6,42", "behind the WAPs": false}, "dev32": {"name": "android-dhcp-8.1.0", "mac": "0c:cf:89:3e:25:86", "DHCP parameter list": "1,3,6,15,26,28,51,58,59,43", "behind the WAPs": false}, "dev33": {"device": "Display", "mac": "04:cb:01:8a:89:01", "vendor": "SamsungElect", "groups": {"IPv4 multicast x.0.0.7": 1643, "SSDP/UPnP (239.255.255.250)": 685, "IPv6 all-routers (router solicitations)": 3}, "reading": "announces itself over SSDP and multicasts, as signage displays do"}, "dev34": {"device": "Display", "mac": "24:fc:e5:85:a3:4c", "vendor": "SamsungElect", "groups": {"IPv4 multicast x.0.0.7": 1635, "SSDP/UPnP (239.255.255.250)": 713}, "reading": "announces itself over SSDP and multicasts, as signage displays do"}, "dev35": {"device": "Display", "mac": "b0:99:d7:2a:58:30", "vendor": "SamsungElect", "groups": {"IPv4 multicast x.0.0.7": 1661, "SSDP/UPnP (239.255.255.250)": 691, "broadcast (ARP, DHCP, NetBIOS)": 441}, "reading": "announces itself over SSDP and multicasts, as signage displays do"}, "lab36": {"network": "dalilab", "APs / router": "80:cc:9c:2c:84:e8, 80:cc:9c:2c:84:e9 (Netgear)", "its own wired ports (AP backhaul)": ["80:cc:9c:2c:84:e9"], "devices behind it": {"PhilipsLight": 1, "WNC": 1, "Nanoleaf": 3, "TPLink": 1, "Apple": 4, "FNLINKTECHNO": 1}, "reading": "a lab's or department's own router, bridged onto the campus wire"}, "lab37": {"network": "dalilab-south", "APs / router": "3c:37:86:da:8d:02 (Netgear)", "its own wired ports (AP backhaul)": ["3c:37:86:da:8d:03"], "devices behind it": {"Apple": 1}, "reading": "a lab's or department's own router, bridged onto the campus wire"}, "lab38": {"network": "(no SSID)", "APs / router": "50:4f:3b:68:89:86 (XiaomiMobile)", "its own wired ports (AP backhaul)": ["50:4f:3b:68:89:84"], "devices behind it": {}, "reading": "a lab's or department's own router, bridged onto the campus wire"}, "band39": {"what": "broadcast domain shared by Thayer and ECSC", "wired-side devices heard in both": 274, "IGMP querier heard in both": ["e6:6a:b9:af:52:a7"], "reading": "APs in both buildings re-send the same wired-side devices, so one VLAN's broadcast domain spans them"}}, "timeline": {"buildings": [{"name": "Irving", "key": "irving", "replay": "Nov 13 ch100", "duration": 1799.0, "wired": [67.2], "elsewhere": [], "final_line": "2 behind the WAPs", "final_sub": "2 well-attested \u00b7 0 Wi-Fi elsewhere"}, {"name": "Thayer", "key": "thayer", "replay": "Nov 16 ch6", "duration": 5399.3, "wired": [0.0, 0.0, 0.1, 0.1, 0.3, 0.6, 0.6, 0.9, 0.9, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.9, 2.0, 2.0, 2.2, 2.4, 2.5, 2.7, 3.3, 3.4, 3.6, 3.6, 3.7, 4.2, 4.3, 4.7, 4.7, 4.8, 4.8, 4.9, 5.0, 5.1, 5.1, 5.4, 5.5, 5.6, 6.3, 6.3, 7.5, 7.5, 8.0, 8.3, 8.5, 8.5, 8.8, 9.1, 9.1, 9.9, 10.1, 10.2, 10.2, 10.3, 10.3, 10.6, 10.6, 11.8, 12.3, 14.8, 15.4, 15.6, 16.2, 16.4, 17.8, 17.8, 18.4, 18.4, 18.5, 18.6, 19.2, 19.4, 19.4, 19.8, 19.8, 19.9, 20.2, 21.4, 21.6, 22.2, 23.3, 24.1, 24.2, 24.6, 25.4, 25.8, 26.0, 26.6, 26.7, 27.1, 27.1, 27.2, 29.6, 30.6, 32.0, 33.4, 33.4, 33.7, 33.8, 33.9, 34.2, 34.3, 34.3, 36.4, 36.5, 36.6, 36.7, 36.9, 36.9, 37.3, 37.4, 38.4, 38.5, 38.6, 38.6, 38.6, 39.1, 39.5, 41.1, 41.3, 41.6, 42.2, 42.3, 42.5, 43.6, 44.2, 44.9, 45.3, 46.2, 46.6, 48.9, 49.4, 50.0, 50.0, 50.5, 50.6, 52.0, 52.3, 53.2, 53.2, 53.5, 54.6, 54.8, 55.2, 55.4, 55.6, 56.4, 56.9, 58.2, 58.9, 59.5, 59.6, 61.4, 61.6, 61.7, 63.0, 63.1, 63.6, 64.2, 65.0, 66.2, 67.1, 67.2, 68.4, 70.6, 70.8, 71.0, 71.4, 71.5, 74.3, 74.7, 75.5, 76.6, 77.6, 79.9, 80.7, 82.5, 83.1, 84.0, 86.2, 87.1, 88.4, 88.5, 89.0, 93.6, 93.8, 95.0, 95.7, 96.3, 96.9, 100.0, 100.6, 102.2, 104.5, 104.7, 105.5, 107.1, 107.7, 108.0, 110.3, 111.1, 117.7, 117.9, 119.3, 120.1, 120.1, 123.6, 123.8, 127.3, 129.1, 131.5, 133.0, 133.7, 135.4, 136.7, 140.5, 141.6, 142.4, 144.3, 145.2, 145.9, 146.3, 150.7, 153.5, 153.8, 153.8, 156.8, 157.8, 158.8, 159.5, 160.9, 162.6, 166.1, 167.3, 167.7, 172.5, 175.1, 175.5, 178.2, 179.4, 180.2, 184.1, 191.5, 194.1, 200.6, 205.4, 208.7, 212.7, 217.8, 223.1, 223.4, 224.9, 226.4, 226.6, 227.0, 227.9, 231.4, 231.7, 232.1, 232.7, 236.5, 242.4, 250.8, 254.8, 256.1, 257.6, 257.8, 258.5, 259.1, 266.6, 267.4, 268.6, 268.8, 269.4, 276.5, 285.4, 287.0, 288.6, 290.7, 298.8, 301.9, 306.1, 311.9, 314.8, 315.9, 317.2, 321.9, 324.0, 332.7, 332.9, 333.2, 346.8, 356.0, 363.6, 382.6, 382.7, 383.0, 383.0, 383.1, 383.6, 390.3, 392.3, 415.7, 438.2, 439.9, 441.2, 453.8, 454.2, 460.1, 469.1, 481.6, 498.1, 502.0, 507.5, 512.1, 536.3, 539.9, 550.6, 552.3, 585.3, 585.3, 586.2, 599.5, 604.2, 608.8, 616.9, 635.8, 651.2, 651.7, 678.5, 679.1, 685.1, 685.4, 696.7, 724.8, 733.9, 742.5, 744.5, 752.5, 755.4, 766.7, 769.1, 774.8, 782.7, 800.0, 800.1, 804.1, 878.9, 883.0, 895.6, 900.0, 904.8, 932.8, 966.7, 973.2, 981.3, 996.9, 999.3, 1059.7, 1060.5, 1061.0, 1063.7, 1065.1, 1097.5, 1135.2, 1167.3, 1171.1, 1197.7, 1206.1, 1209.2, 1230.0, 1241.3, 1241.5, 1250.2, 1258.8, 1265.4, 1265.5, 1265.6, 1273.5, 1310.4, 1317.0, 1319.9, 1323.7, 1323.7, 1334.9, 1338.9, 1351.2, 1362.6, 1366.6, 1380.2, 1383.7, 1384.7, 1403.8, 1412.2, 1445.8, 1468.3, 1494.8, 1496.6, 1504.7, 1512.6, 1531.6, 1532.1, 1534.1, 1535.1, 1546.1, 1564.6, 1565.7, 1573.3, 1582.1, 1589.7, 1591.1, 1593.5, 1597.3, 1602.7, 1603.0, 1625.8, 1636.6, 1645.4, 1660.7, 1663.7, 1666.8, 1684.8, 1691.6, 1698.5, 1708.2, 1726.3, 1744.1, 1744.7, 1749.6, 1760.5, 1761.1, 1780.9, 1780.9, 1806.8, 1852.6, 1867.6, 1871.2, 1891.1, 1891.1, 1904.2, 1924.6, 1955.7, 1984.7, 2005.0, 2008.5, 2043.2, 2046.6, 2080.4, 2106.6, 2131.4, 2162.2, 2163.9, 2184.9, 2199.9, 2204.8, 2210.0, 2356.3, 2356.6, 2374.6, 2401.5, 2405.0, 2424.7, 2436.7, 2469.8, 2500.4, 2529.9, 2547.1, 2550.5, 2565.9, 2570.8, 2572.1, 2599.3, 2603.8, 2645.6, 2659.7, 2677.4, 2719.0, 2719.2, 2722.1, 2726.2, 2728.8, 2739.8, 2740.7, 2757.1, 2760.6, 2760.7, 2760.9, 2761.0, 2761.0, 2761.1, 2761.1, 2761.2, 2761.3, 2761.5, 2777.7, 2784.5, 2808.6, 2813.9, 2818.0, 2818.1, 2820.0, 2852.3, 2877.6, 2877.7, 2878.2, 2878.4, 2878.5, 2878.6, 2937.6, 2937.6, 2937.7, 2937.9, 2937.9, 2938.0, 2938.1, 2949.7, 2956.9, 2996.6, 2999.2, 3006.1, 3028.6, 3034.9, 3035.7, 3036.9, 3064.6, 3104.8, 3190.7, 3202.6, 3218.2, 3251.7, 3287.0, 3303.8, 3411.1, 3439.0, 3533.5, 3554.0, 3588.6, 3608.5, 3635.8, 3660.3, 3704.3, 3750.9, 3759.6, 3771.1, 3780.0, 3803.6, 3840.7, 3848.0, 3851.7, 3859.4, 3905.3, 3932.3, 3936.2, 3942.2, 3955.3, 3971.2, 4055.2, 4068.5, 4071.1, 4075.8, 4087.3, 4106.6, 4110.2, 4120.0, 4137.6, 4147.1, 4151.2, 4153.6, 4169.3, 4172.6, 4188.2, 4192.1, 4203.7, 4207.0, 4215.8, 4226.4, 4226.8, 4229.6, 4239.5, 4246.4, 4251.6, 4253.9, 4254.4, 4265.1, 4267.8, 4291.1, 4348.8, 4350.8, 4360.7, 4378.7, 4386.7, 4401.7, 4418.3, 4436.2, 4526.3, 4550.9, 4583.4, 4619.8, 4626.8, 4702.0, 4712.6, 4714.3, 4745.3, 4754.3, 4757.9, 4779.5, 4856.1, 4865.4, 4977.4, 4989.5, 5016.0, 5043.7, 5098.4, 5104.2, 5146.6, 5153.1, 5160.9, 5224.7, 5224.7, 5269.8, 5314.9, 5342.5, 5360.5], "elsewhere": [0.6, 1.3, 1.5, 2.0, 2.2, 2.4, 3.6, 4.8, 5.0, 10.2, 18.4, 19.4, 19.8, 19.9, 20.2, 21.4, 25.4, 25.8, 26.6, 26.7, 27.2, 29.6, 33.4, 33.8, 38.6, 38.6, 39.1, 41.1, 42.3, 42.5, 50.5, 53.2, 59.5, 61.6, 63.6, 65.0, 66.2, 70.6, 71.4, 71.5, 74.3, 87.1, 96.3, 104.7, 108.0, 129.1, 146.3, 153.8, 157.8, 172.5, 180.2, 191.5, 212.7, 250.8, 254.8, 257.6, 268.6, 287.0, 315.9, 363.6, 382.6, 469.1, 498.1, 651.2, 685.1, 966.7, 1060.5, 1061.0, 1063.7, 1380.2, 1468.3, 1582.1, 1591.1, 1660.7, 1749.6, 1780.9, 1891.1, 2204.8, 2572.1, 2603.8, 2659.7, 2722.1, 2777.7, 3006.1, 3202.6, 3955.3, 4110.2, 4147.1, 4188.2, 4207.0, 4714.3, 4745.3, 5104.2, 5146.6, 5224.7, 5360.5], "final_line": "670 behind the WAPs", "final_sub": "591 well-attested \u00b7 109 Wi-Fi elsewhere"}, {"name": "ECSC", "key": "ecsc", "replay": "Nov 16 ch6", "duration": 2699.7, "wired": [0.0, 0.1, 0.2, 0.4, 0.4, 0.4, 0.5, 0.7, 0.7, 0.8, 0.9, 1.0, 1.0, 1.0, 1.3, 1.3, 1.4, 1.5, 1.6, 1.7, 2.1, 2.3, 2.5, 3.1, 3.4, 4.0, 4.7, 4.7, 4.8, 5.0, 6.7, 6.7, 7.0, 8.5, 9.0, 9.6, 9.7, 10.8, 11.2, 11.3, 11.6, 11.9, 12.4, 12.8, 12.9, 13.0, 13.4, 14.4, 14.7, 15.6, 15.7, 15.7, 16.5, 16.7, 16.9, 17.1, 17.3, 17.6, 18.4, 18.4, 18.5, 18.6, 18.9, 19.0, 19.5, 19.9, 21.7, 23.4, 23.7, 24.2, 24.2, 25.2, 27.1, 27.2, 27.5, 28.6, 28.9, 29.0, 29.2, 29.7, 30.5, 30.7, 30.7, 31.0, 31.4, 32.6, 32.8, 33.5, 33.7, 33.8, 34.6, 36.6, 37.0, 37.7, 37.9, 38.1, 40.1, 41.1, 41.3, 41.5, 41.7, 42.1, 43.1, 43.7, 44.1, 45.0, 45.5, 45.5, 45.5, 45.5, 45.5, 45.6, 45.6, 45.6, 45.9, 46.1, 46.4, 47.7, 48.0, 48.3, 48.9, 49.6, 50.1, 51.0, 53.3, 56.6, 60.8, 60.9, 61.1, 61.4, 61.4, 61.8, 62.7, 63.1, 65.3, 66.0, 67.3, 68.1, 68.5, 70.7, 72.6, 74.8, 75.1, 76.1, 76.4, 76.4, 76.6, 76.9, 80.0, 80.3, 80.6, 81.7, 82.6, 83.8, 84.4, 85.1, 89.7, 92.4, 93.9, 94.0, 94.2, 94.5, 94.6, 94.7, 95.5, 96.9, 97.9, 99.5, 100.8, 101.5, 102.8, 103.3, 103.4, 103.8, 104.8, 104.9, 105.9, 111.4, 112.8, 115.6, 117.2, 118.1, 118.9, 120.8, 122.0, 122.8, 125.9, 126.3, 126.8, 127.0, 127.7, 127.8, 127.9, 131.7, 135.8, 139.3, 143.3, 148.0, 148.9, 151.3, 156.7, 159.6, 161.8, 164.8, 166.4, 169.1, 169.5, 175.0, 177.5, 203.0, 206.1, 214.0, 214.8, 217.2, 218.6, 224.1, 226.5, 226.6, 228.4, 229.0, 231.9, 232.1, 234.7, 235.5, 240.1, 244.6, 246.3, 246.6, 247.1, 247.3, 247.6, 248.8, 250.8, 251.3, 252.7, 253.5, 255.0, 255.7, 257.4, 261.7, 271.6, 277.3, 277.8, 278.3, 280.3, 280.4, 281.8, 284.7, 288.9, 291.6, 293.7, 294.3, 300.4, 302.7, 305.9, 306.7, 308.0, 310.8, 312.2, 312.4, 313.6, 316.0, 317.8, 317.8, 325.3, 333.3, 335.9, 336.0, 336.0, 336.1, 336.2, 336.6, 336.6, 337.0, 337.0, 337.9, 347.9, 348.8, 355.2, 364.1, 374.0, 374.2, 392.0, 396.1, 405.8, 407.8, 411.3, 420.1, 424.2, 425.2, 431.5, 437.2, 438.1, 453.9, 453.9, 454.0, 454.0, 454.1, 454.2, 454.4, 466.7, 473.8, 479.5, 485.9, 486.6, 494.1, 498.0, 499.5, 502.8, 507.6, 512.4, 513.6, 513.6, 513.7, 514.0, 514.3, 514.3, 524.0, 526.0, 526.0, 534.2, 540.9, 579.5, 584.5, 585.2, 588.4, 598.7, 602.6, 613.9, 616.6, 627.7, 641.6, 644.6, 660.2, 666.7, 668.5, 670.3, 688.5, 688.9, 698.5, 699.5, 707.1, 714.2, 733.7, 741.8, 752.4, 754.4, 763.8, 782.8, 800.2, 805.1, 806.2, 858.9, 864.7, 873.0, 891.0, 928.7, 930.4, 931.0, 938.3, 941.0, 949.3, 953.3, 954.8, 958.7, 961.1, 968.3, 968.8, 979.3, 981.7, 982.0, 986.0, 991.6, 995.2, 999.3, 1016.6, 1021.3, 1042.8, 1056.1, 1086.3, 1111.1, 1126.1, 1126.2, 1136.0, 1149.7, 1153.1, 1155.1, 1155.6, 1188.8, 1213.3, 1215.1, 1220.0, 1229.9, 1259.0, 1267.9, 1282.7, 1292.1, 1294.1, 1305.4, 1311.1, 1311.6, 1322.6, 1334.6, 1336.9, 1338.1, 1348.9, 1351.5, 1363.3, 1368.5, 1385.2, 1418.6, 1434.7, 1437.3, 1450.7, 1467.6, 1469.5, 1470.0, 1470.4, 1472.1, 1487.7, 1490.2, 1495.3, 1497.8, 1503.4, 1511.6, 1534.0, 1535.4, 1557.8, 1561.7, 1569.9, 1574.0, 1595.2, 1614.2, 1637.6, 1658.4, 1668.9, 1700.7, 1710.4, 1724.1, 1726.7, 1734.5, 1756.4, 1769.3, 1771.1, 1773.5, 1780.9, 1782.4, 1792.4, 1818.2, 1818.8, 1832.6, 1832.8, 1846.2, 1870.3, 1888.4, 1909.9, 1910.5, 1926.0, 1973.4, 1981.3, 1981.6, 1991.3, 1994.1, 2013.4, 2037.9, 2053.7, 2054.2, 2064.4, 2066.1, 2067.0, 2082.0, 2098.5, 2161.0, 2170.4, 2189.7, 2207.0, 2208.8, 2228.4, 2229.7, 2230.4, 2263.3, 2264.6, 2278.7, 2306.1, 2338.0, 2360.2, 2368.5, 2377.1, 2458.1, 2462.3, 2473.5, 2481.2, 2485.5, 2488.5, 2501.8, 2502.5, 2514.2, 2517.7, 2554.5, 2555.7, 2569.7, 2577.2, 2579.6, 2622.4, 2639.9, 2640.7, 2645.8, 2676.1, 2679.1, 2698.9], "elsewhere": [0.2, 0.4, 0.7, 3.4, 4.7, 5.0, 6.7, 8.5, 9.7, 11.3, 11.6, 12.4, 12.9, 15.6, 15.7, 17.3, 18.6, 23.7, 28.9, 30.7, 31.4, 32.8, 33.8, 41.5, 42.1, 44.1, 45.0, 53.3, 61.8, 62.7, 63.1, 65.3, 72.6, 76.9, 80.0, 80.6, 82.6, 85.1, 94.2, 100.8, 102.8, 105.9, 111.4, 115.6, 117.2, 126.3, 143.3, 161.8, 232.1, 244.6, 247.3, 247.6, 261.7, 271.6, 293.7, 312.2, 313.6, 317.8, 325.3, 337.9, 364.1, 374.2, 405.8, 425.2, 431.5, 437.2, 438.1, 524.0, 644.6, 660.2, 668.5, 670.3, 698.5, 754.4, 805.1, 930.4, 938.3, 953.3, 958.7, 991.6, 999.3, 1016.6, 1056.1, 1136.0, 1149.7, 1292.1, 1700.7, 2013.4, 2053.7, 2066.1, 2098.5, 2360.2, 2502.5, 2577.2, 2579.6, 2698.9], "final_line": "522 behind the WAPs", "final_sub": "364 well-attested \u00b7 102 Wi-Fi elsewhere"}], "items": {"dev17": 32.8, "dev18": 5.7, "dev19": 16.7, "dev20": 114.4, "dev21": 1.6, "dev22": 0.1, "dev23": 1.1, "dev29": 206.9, "dev30": 7.6, "dev31": 41.0, "dev32": 401.1, "dev33": 1.0, "dev34": 3.1, "dev35": 4.0}, "duration": 5399.3, "maxCount": 628, "shared": [0.6, 1.0, 1.6, 3.1, 4.0, 4.8, 5.1, 5.1, 5.4, 9.6, 11.2, 11.9, 16.2, 16.5, 18.4, 18.4, 27.2, 29.0, 30.7, 32.8, 36.9, 37.0, 37.3, 37.9, 38.5, 39.5, 40.1, 41.1, 42.2, 47.7, 49.6, 50.1, 50.6, 52.3, 53.2, 55.4, 56.6, 56.9, 58.2, 61.1, 61.4, 63.1, 63.6, 64.2, 67.1, 68.5, 70.7, 71.5, 72.6, 74.3, 74.7, 75.1, 76.4, 79.9, 81.7, 82.5, 84.0, 84.4, 86.2, 92.4, 94.0, 94.2, 95.0, 95.5, 96.3, 97.9, 99.5, 100.6, 101.5, 104.5, 104.7, 112.8, 117.7, 120.1, 123.8, 127.3, 131.5, 131.7, 135.4, 135.8, 141.6, 143.3, 148.9, 150.7, 153.5, 158.8, 159.6, 166.4, 167.3, 169.1, 177.5, 178.2, 184.1, 224.1, 246.3, 257.4, 257.8, 267.4, 276.5, 278.3, 281.8, 285.4, 288.9, 300.4, 301.9, 302.7, 305.9, 308.0, 310.8, 312.4, 313.6, 324.0, 333.3, 374.0, 396.1, 453.8, 466.7, 512.4, 534.2, 585.3, 598.7, 613.9, 651.7, 666.7, 679.1, 714.2, 733.7, 744.5, 752.5, 754.4, 755.4, 769.1, 800.1, 864.7, 878.9, 895.6, 900.0, 904.8, 930.4, 931.0, 932.8, 968.3, 981.7, 1061.0, 1097.5, 1155.6, 1167.3, 1206.1, 1209.2, 1220.0, 1241.5, 1250.2, 1265.4, 1265.5, 1265.6, 1282.7, 1323.7, 1323.7, 1334.6, 1362.6, 1384.7, 1434.7, 1437.3, 1445.8, 1450.7, 1467.6, 1468.3, 1470.4, 1487.7, 1490.2, 1496.6, 1504.7, 1534.0, 1535.4, 1546.1, 1565.7, 1573.3, 1582.1, 1593.5, 1602.7, 1603.0, 1645.4, 1660.7, 1666.8, 1684.8, 1691.6, 1698.5, 1700.7, 1710.4, 1724.1, 1726.7, 1744.7, 1749.6, 1780.9, 1792.4, 1806.8, 1832.6, 1867.6, 2037.9, 2066.1, 2106.6, 2131.4, 2163.9, 2189.7, 2207.0, 2208.8, 2263.3, 2374.6, 2405.0, 2436.7, 2469.8, 2529.9, 2547.1, 2599.3, 2639.9, 2728.8, 2757.1, 2760.6, 2760.7, 2760.9, 2761.0, 2761.0, 2761.1, 2761.1, 2761.2, 2761.3, 2761.5, 2852.3, 2877.6, 2878.2, 2878.4, 2878.5, 2878.6, 2937.6, 2937.6, 2937.7, 2937.9, 2937.9, 2938.1, 2996.6, 3028.6, 3035.7, 3064.6, 3190.7, 3251.7, 3411.1, 3588.6, 3635.8, 3750.9, 3780.0, 3905.3, 3932.3, 4087.3, 4106.6, 4137.6, 4253.9, 4254.4, 4291.1, 4378.7, 4386.7, 4401.7, 4418.3, 4754.3, 5043.7, 5342.5], "shared_final": "274 in both"}, "net": {"buildings": [{"name": "Irving", "subnets": ["172.27.176.0/20"], "gateways": ["172.27.176.1 at 00:00:00:06:08:39"], "replay": "Nov 13 ch100", "iot": {}}, {"name": "Thayer", "subnets": ["172.27.160.0/20"], "gateways": ["172.27.160.1 at 00:00:00:06:00:46"], "replay": "Nov 16 ch6", "iot": {"broadcast (ARP, DHCP, NetBIOS)": 262174, "IGMPv3 reports": 91820, "MLDv2 reports": 90667, "IPv6 all-routers (router solicitations)": 50697, "IPv4 all-routers": 21629, "mDNS (224.0.0.251)": 19044, "IPv4 multicast x.5.5.5": 17383}}, {"name": "ECSC", "subnets": ["172.27.160.0/20"], "gateways": ["172.27.160.1 at 00:00:00:06:00:46"], "replay": "Nov 16 ch6", "iot": {"broadcast (ARP, DHCP, NetBIOS)": 84588, "MLDv2 reports": 27552, "IGMPv3 reports": 25721, "IPv6 all-routers (router solicitations)": 10223, "IPv4 multicast x.5.5.5": 7049, "IPv6 solicited-node (neighbor discovery)": 6557, "IPv4 all-routers": 6310}}], "services": {"DHCP servers": ["10.17.15.247", "10.17.15.250"], "DNS": ["129.170.17.4"], "DNS hop distance": {"129.170.17.4": "TTL 62 \u00b7 2 hops"}, "domain": ["dartmouth.edu"], "lease (s)": "3600"}, "interfaces": [{"mac": "00:00:00:06:08:39", "role": "router interface", "ips": ["172.27.176.1"], "low16": 2105, "buildings": ["Irving"], "evidence": ["source of 3 DHCP replies (router None, mask None)", "source of 5 DHCP replies (router 172.27.176.1, mask 255.255.240.0)"]}, {"mac": "00:00:00:06:00:46", "role": "router interface", "ips": ["172.27.160.1"], "low16": 70, "buildings": ["Thayer", "ECSC"], "evidence": ["source of 4 DHCP replies (router 172.27.160.1, mask 255.255.240.0)", "ARPs as 172.27.160.1, the DHCP router", "source of 209 DHCP replies (router 172.27.160.1, mask 255.255.240.0)", "source of 5 DHCP replies (router 172.27.160.1, mask 255.255.240.0)", "steady broadcaster: 3.1 broadcasts/s, re-sent by 17 BSSIDs"]}, {"mac": "00:00:00:06:00:47", "role": "likely router interface", "ips": [], "low16": 71, "buildings": ["Thayer", "ECSC"], "evidence": ["steady broadcaster: 14.0 broadcasts/s, re-sent by 8 BSSIDs", "steady broadcaster: 3.4 broadcasts/s, re-sent by 10 BSSIDs"]}, {"mac": "00:00:00:06:09:80", "role": "likely router interface", "ips": [], "low16": 2432, "buildings": ["Thayer"], "evidence": ["steady broadcaster: 2.4 broadcasts/s, re-sent by 8 BSSIDs"]}], "other": {"172.24.0.1": "ECSC x14", "172.24.48.1": "ECSC x3"}, "shared": [["Irving", "ECSC", 1], ["Thayer", "ECSC", 274]]}, "summary": {"campus": {"buildings": 3, "captures": 7, "frames analysed": 5198608, "distinct devices behind the WAPs": 919, "router interfaces": 4, "proven gateways": 2}, "buildings": [{"name": "Irving", "rows": {"captures": ["Nov 13 ch100: 336,391 frames, 30 min", "Nov 16 ch1: 104,351 frames, 16 min", "Nov 16 ch6: 170,018 frames, 15 min"], "devices behind the WAPs": 2, "well-attested": 2, "Wi-Fi clients elsewhere": 0, "campus APs": "78 Mist", "lab networks": "none", "named devices": 1}}, {"name": "Thayer", "rows": {"captures": ["Nov 13 ch6: 420,373 frames, 30 min", "Nov 16 ch6: 2,299,387 frames, 90 min"], "devices behind the WAPs": 670, "well-attested": 591, "Wi-Fi clients elsewhere": 109, "campus APs": "91 Mist", "lab networks": "none", "named devices": 4}}, {"name": "ECSC", "rows": {"captures": ["Nov 13 ch44: 1,255,848 frames, 30 min", "Nov 16 ch6: 612,240 frames, 45 min"], "devices behind the WAPs": 522, "well-attested": 364, "Wi-Fi clients elsewhere": 102, "campus APs": "97 Mist", "lab networks": ["dalilab-south", "(no SSID)", "dalilab"], "named devices": 4}}]}}</script>
+<script>
+(function(){"use strict";
+const D=JSON.parse(document.getElementById('data').textContent),INFO=D.info,NS='http://www.w3.org/2000/svg';
+const canvas=document.getElementById('canvas'),svg=canvas.querySelector('svg'),tip=document.getElementById('tip'),pane=document.getElementById('pane');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ACR={ip:'IP',ips:'IPs',mac:'MAC',dns:'DNS',ssid:'SSID'};
+const cap=s=>{s=String(s??'');if(ACR[s])return ACR[s];return /^[a-z][a-z'-]*(\s|$)/.test(s)?s[0].toUpperCase()+s.slice(1):s};
+const capV=s=>typeof s==='string'&&(s==='none'||/^[a-z][a-z'-]* /.test(s))?s[0].toUpperCase()+s.slice(1):s;
+const fmt=v=>v==null?'<span class="muted">n/a</span>':Array.isArray(v)?v.map(x=>esc(Array.isArray(x)?x.join(' '):capV(x))).join('<br>')
+ :typeof v==='object'?Object.entries(v).map(([k,x])=>`${esc(k)}: ${esc(typeof x==='object'?JSON.stringify(x):x)}`).join('<br>'):typeof v==='number'?v.toLocaleString():esc(capV(v));
+/* camera: scroll or the buttons zoom; clicks glide to what they pick */
+const W=svg.viewBox.baseVal.width,H=svg.viewBox.baseVal.height;svg.removeAttribute('width');svg.removeAttribute('height');
+let vb={x:0,y:0,w:W,h:H};const setVB=()=>svg.setAttribute('viewBox',`${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+function fitBox(x,y,w,h,p=12){const r=canvas.clientWidth/Math.max(canvas.clientHeight,1);w+=2*p;h+=2*p;x-=p;y-=p;if(w/h>r){const nh=w/r;y-=(nh-h)/2;h=nh}else{const nw=h*r;x-=(nw-w)/2;w=nw}return{x,y,w,h}}
+let anim=null;function glide(to,ms=650){if(reduce){vb=to;setVB();return}const f={...vb},t0=performance.now();cancelAnimationFrame(anim);
+ const e=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;const st=n=>{const t=Math.min(1,(n-t0)/ms),k=e(t);for(const q of['x','y','w','h'])vb[q]=f[q]+(to[q]-f[q])*k;setVB();if(t<1)anim=requestAnimationFrame(st)};anim=requestAnimationFrame(st)}
+function fitAll(){const lg=document.getElementById('legend');let L=lg.classList.contains('collapsed')?0:lg.offsetWidth+24;if(canvas.clientWidth-L<420)L=0;const cw=Math.max(canvas.clientWidth-L,1),ch=Math.max(canvas.clientHeight,1),p=12;
+ let x=-p,y=-p,w=W+2*p,h=H+2*p;const r=cw/ch;if(w/h>r){const nh=w/r;y-=(nh-h)/2;h=nh}else{const nw=h*r;x-=(nw-w)/2;w=nw}const k=w/cw;return{x:x-L*k,y,w:w+L*k,h}}
+const toSvg=(cx,cy)=>{const r=canvas.getBoundingClientRect();return{x:vb.x+(cx-r.left)/r.width*vb.w,y:vb.y+(cy-r.top)/r.height*vb.h}};
+const onOverlay=e=>e.target.closest&&e.target.closest('.overlay,#helpbtn,#veil');
+/* plain scrolling passes through (so the page embeds without trapping the scroll); Ctrl/⌘ + scroll or a pinch zooms */
+const mac=/Mac|iPhone|iPad/.test(navigator.platform),zkey=mac?'⌘':'Ctrl';let hintT=0;
+canvas.addEventListener('wheel',e=>{if(onOverlay(e))return;if(!(e.ctrlKey||e.metaKey)){const h=document.getElementById('zhint');h.classList.add('on');clearTimeout(hintT);hintT=setTimeout(()=>h.classList.remove('on'),1200);return}e.preventDefault();cancelAnimationFrame(anim);const p=toSvg(e.clientX,e.clientY),w=Math.min(W*3,Math.max(160,vb.w*Math.exp(e.deltaY*.0015))),k=w/vb.w;vb={x:p.x-(p.x-vb.x)*k,y:p.y-(p.y-vb.y)*k,w,h:vb.h*k};setVB()},{passive:false});
+canvas.addEventListener('click',e=>{if(onOverlay(e))return;pick(e)});
+canvas.addEventListener('dragstart',e=>e.preventDefault());
+canvas.addEventListener('pointermove',e=>{const g=!onOverlay(e)&&e.target.closest&&e.target.closest('svg [data-id]');if(g&&INFO[g.dataset.id]){const i=INFO[g.dataset.id],r=canvas.getBoundingClientRect();tip.textContent=cap(String(Object.values(i)[0]));tip.style.left=(e.clientX-r.left+14)+'px';tip.style.top=(e.clientY-r.top+14)+'px';tip.style.opacity=1}else tip.style.opacity=0});
+canvas.addEventListener('pointerleave',()=>tip.style.opacity=0);
+document.getElementById('zin').onclick=()=>glide({x:vb.x+vb.w*.1,y:vb.y+vb.h*.1,w:vb.w*.8,h:vb.h*.8},300);
+document.getElementById('zout').onclick=()=>glide({x:vb.x-vb.w*.125,y:vb.y-vb.h*.125,w:vb.w*1.25,h:vb.h*1.25},300);
+document.getElementById('zfit').onclick=()=>glide(fitAll());
+addEventListener('resize',()=>{vb=fitAll();setVB()});
+/* instructions: shown on open, then tucked into the corner */
+document.querySelectorAll('.zk').forEach(x=>x.textContent=zkey);
+const help=document.getElementById('help'),hb=document.getElementById('helpbtn'),veil=document.getElementById('veil');
+let started=false;
+/* the first "Got it": lift the black veil, build the network, then replay from 0 */
+document.getElementById('helpok').onclick=()=>{help.classList.add('away');veil.classList.add('off');hb.classList.add('on');if(started)return;started=true;
+ /* lift the veil, fade the network in, then wait 3 s before the replay starts */
+ setTimeout(()=>{build();const done=reduce?0:FADE;setTimeout(()=>packets(true),done);setTimeout(()=>{if(!playing)document.getElementById('play').click()},done+3000)},reduce?0:600)};
+hb.onclick=()=>{veil.classList.add('soft');veil.classList.remove('off');help.classList.remove('away');hb.classList.remove('on')};
+veil.onclick=()=>{if(started)document.getElementById('helpok').click()};
+document.getElementById('lgtoggle').onclick=e=>{const l=document.getElementById('legend');l.classList.toggle('collapsed');e.target.textContent=l.classList.contains('collapsed')?'+':'–';glide(fitAll(),450)};
+/* selection and the side panel */
+let tab='device',selected=null;
+function pick(e){const g=e.target.closest&&e.target.closest('svg [data-id]');svg.querySelectorAll('.hot').forEach(x=>x.classList.remove('hot'));
+ if(!g){selected=null;svg.classList.remove('dim');show(tab);return}selected=g.dataset.id;svg.classList.add('dim');svg.querySelectorAll(`[data-id="${selected}"]`).forEach(x=>x.classList.add('hot'));
+ show('device');const b=g.getBBox(),cx=b.x+b.width/2,cy=b.y+b.height/2,w=Math.max(b.width+400,W*.78),h=Math.max(b.height+300,H*.78);glide(fitBox(cx-w/2,cy-h/2,w,h))}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>show(b.dataset.tab));
+function show(t){tab=t;document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
+ pane.style.animation='none';void pane.offsetWidth;pane.style.animation='';
+ pane.innerHTML=t==='device'?deviceHtml():t==='net'?netHtml():sumHtml();
+ requestAnimationFrame(()=>pane.querySelectorAll('.bar2 i').forEach(i=>i.style.width=i.dataset.w))}
+const table=o=>{let h='<table>';for(const[k,v]of Object.entries(o)){if(k.startsWith('_'))continue;h+=`<tr><th>${esc(cap(k))}</th><td>${fmt(v)}</td></tr>`}return h+'</table>'};
+function deviceHtml(){const i=INFO[selected];if(!i)return '<p class="muted">Click anything in the diagram to see what the frames say about it: a building, a router interface, the access points, the devices behind them, a named device or a lab network.</p>';
+ let h=`<h2>${esc(cap(Object.values(i)[0]))}</h2>`+table(i);
+ if(i._pages&&i._pages.length)h+='<p>Open this building\'s graph: '+i._pages.map(([l,f])=>`<a href="${esc(f)}">${esc(l)}</a>`).join(' · ')+'</p>';return h}
+function bars(o){const m=Math.max(...Object.values(o),1);let h='';for(const[k,v]of Object.entries(o))h+=`<div class="bar2"><span class="l" title="${esc(k)}">${esc(cap(k))}</span><i data-w="${Math.max(2,160*v/m)}px"></i><span>${v.toLocaleString()}</span></div>`;return h}
+function netHtml(){const N=D.net;let h='<h2>The wired network, from the frames</h2>';
+ h+='<h3>Subnets and gateways (DHCP)</h3><table>';for(const b of N.buildings)h+=`<tr><th>${esc(b.name)}</th><td>${fmt(b.subnets)}<br>${fmt(b.gateways)}</td></tr>`;h+='</table>';
+ h+='<h3>Central services</h3>'+table(N.services);
+ h+='<h3>Router interfaces</h3>';for(const r of N.interfaces){h+=`<div><b>${esc(r.mac)}</b><span class="tag${r.role==='router interface'?' def':''}">${esc(cap(r.role))}</span>${r.low16!=null?`<span class="tag">low16 ${r.low16}</span>`:''} ${esc(r.ips.join(', '))} <span class="muted">· ${esc(r.buildings.join(', '))}</span></div>`;for(const e of r.evidence.slice(0,3))h+=`<div class="ev">• ${esc(capV(e))}</div>`}
+ if(Object.keys(N.other).length)h+='<h3>Gateways of other subnets</h3>'+table(N.other);
+ if(N.shared.length){h+='<h3>Shared broadcast domains</h3><table>';for(const s of N.shared)h+=`<tr><th>${esc(s[0])} · ${esc(s[1])}</th><td>${s[2]} devices in both</td></tr>`;h+='</table>'}
+ for(const b of N.buildings)if(b.iot&&Object.keys(b.iot).length)h+=`<h3>${esc(b.name)}: IoT protocol mix (${esc(b.replay)})</h3>`+bars(b.iot);
+ return h}
+function sumHtml(){const S=D.summary;let h='<h2>Summary</h2>'+table(S.campus);for(const b of S.buildings)h+=`<h3>${esc(b.name)}</h3>`+table(b.rows);return h}
+/* view toggles, traffic, packets, build-in */
+if(!reduce)svg.classList.add('flow');
+let pk=[];
+function packets(on){pk.forEach(p=>p.remove());pk=[];if(!on||reduce)return;
+ svg.querySelectorAll('path.link[data-id]:not(.thin)').forEach((p,i)=>{for(let k=0;k<1;k++){const c=document.createElementNS(NS,'circle');c.setAttribute('r',3);c.setAttribute('class','pkt');
+  const m=document.createElementNS(NS,'animateMotion');m.setAttribute('dur',(3+(i%5)*.7)+'s');m.setAttribute('repeatCount','indefinite');m.setAttribute('begin',(k*1.6+(i%7)*.3)+'s');
+  m.setAttribute('path',p.getAttribute('d'));m.setAttribute('keyPoints','1;0');m.setAttribute('keyTimes','0;1');m.setAttribute('calcMode','linear');c.appendChild(m);p.parentNode.appendChild(c);pk.push(c)}})}
+const FADE=3000;  /* ms: everything fades in together, slowly */
+function build(){svg.classList.remove('blank');if(reduce)return;svg.classList.remove('fadein');svg.getBoundingClientRect();svg.classList.add('fadein')}
+document.getElementById('rebuild').onclick=build;
+/* replay: each building's longest capture, aligned at its start */
+const T=D.timeline,up=(a,t)=>{let l=0,h=a.length;while(l<h){const m=(l+h)>>1;if(a[m]<=t)l=m+1;else h=m}return l};
+let now=T.duration,playing=false,last=0;
+const colors=['var(--c0)','var(--c1)','var(--c2)'];
+document.getElementById('counters').innerHTML=T.buildings.map((b,i)=>`<span class="counter">${esc(b.name)} <b id="tc-${i}" style="color:${colors[i%3]}">0</b></span>`).join(' &nbsp; ');
+const sp=document.getElementById('spark');
+T.buildings.forEach((b,i)=>{let d='M0,38';b.wired.forEach((t,k)=>d+=` L${(t/T.duration*240).toFixed(1)},${(38-(k+1)/T.maxCount*35).toFixed(1)}`);
+ d+=` L${(b.duration/T.duration*240).toFixed(1)},${(38-b.wired.length/T.maxCount*35).toFixed(1)}`;const p=document.createElementNS(NS,'path');p.setAttribute('d',d);p.setAttribute('stroke',colors[i%3]);sp.insertBefore(p,sp.firstChild)});
+function setTime(t){now=Math.max(0,Math.min(T.duration,t));const end=now>=T.duration-1e-6;
+ T.buildings.forEach((b,i)=>{const k=up(b.wired,now),e=up(b.elsewhere,now);document.getElementById('tc-'+i).textContent=k.toLocaleString();
+  const c=document.getElementById('cnt-'+b.key),s=document.getElementById('sub-'+b.key);
+  if(c)c.textContent=end?b.final_line:`${k} behind the WAPs`;if(s)s.textContent=end?b.final_sub:`${e} Wi-Fi elsewhere · ${b.replay}`});
+ const bc=document.getElementById('band-count');if(bc&&T.shared)bc.textContent=end?T.shared_final:`${up(T.shared,now)} in both`;
+ for(const[id,f]of Object.entries(T.items)){const el=svg.querySelector(`.item[data-id="${id}"]`);if(!el)continue;const was=el.classList.contains('hidden'),hide=f>now;el.classList.toggle('hidden',hide);
+  svg.querySelectorAll(`text[data-id="${id}"]`).forEach(x=>x.classList.toggle('hidden',hide));if(was&&!hide&&!reduce){el.classList.remove('born');void el.getBBox();el.classList.add('born')}}
+ const m=Math.floor(now/60),s=Math.floor(now%60);document.getElementById('tlabel').textContent=`${m}:${String(s).padStart(2,'0')} of ${Math.round(T.duration/60)} min`;
+ document.getElementById('scrub').value=Math.round(now/T.duration*1000);const x=now/T.duration*240,cu=sp.querySelector('.cursor');cu.setAttribute('x1',x);cu.setAttribute('x2',x)}
+function tick(ts){if(!playing)return;const dt=(ts-last)/1000;last=ts;setTime(now+dt*T.duration/30);if(now>=T.duration){playing=false;document.getElementById('play').textContent='▶ Play';return}requestAnimationFrame(tick)}
+document.getElementById('play').onclick=()=>{if(playing){playing=false;document.getElementById('play').textContent='▶ Play';return}if(now>=T.duration)setTime(0);playing=true;document.getElementById('play').textContent='❚❚ Pause';last=performance.now();requestAnimationFrame(tick)};
+document.getElementById('scrub').addEventListener('input',e=>{playing=false;document.getElementById('play').textContent='▶ Play';setTime(e.target.value/1000*T.duration)});
+if(canvas.clientWidth<720){document.getElementById('legend').classList.add('collapsed');document.getElementById('lgtoggle').textContent='+'}
+vb=fitAll();setVB();show('device');setTime(0);
+svg.classList.add('blank');  /* nothing drawn until Got it builds it */
+})();
+</script></body></html>
